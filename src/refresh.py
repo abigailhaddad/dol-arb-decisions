@@ -14,6 +14,7 @@ import requests
 
 HERE = os.path.dirname(__file__)
 sys.path.insert(0, HERE)
+from hf_retry import hf_retry  # noqa: E402
 REPO = "abigailhaddad/dol-arb-decisions"
 FILES = ["decisions.parquet", "decision_text.parquet"]
 
@@ -50,8 +51,8 @@ def attach_text(df, old):
 def main():
     dry = "--dry-run" in sys.argv
     hf = f"https://huggingface.co/datasets/{REPO}/resolve/main/"
-    old = pd.read_parquet(hf + "decisions.parquet")
-    old_text = pd.read_parquet(hf + "decision_text.parquet")
+    old = hf_retry(pd.read_parquet, hf + "decisions.parquet")
+    old_text = hf_retry(pd.read_parquet, hf + "decision_text.parquet")
     subprocess.run([sys.executable, os.path.join(HERE, "crawl.py")], check=True)
     import build
     new, report = build.build()
@@ -82,8 +83,8 @@ def main():
         return
     from huggingface_hub import CommitOperationAdd, HfApi
     ops = [CommitOperationAdd(path_in_repo=f, path_or_fileobj=f"out/{f}") for f in FILES]
-    HfApi().create_commit(repo_id=REPO, repo_type="dataset", operations=ops,
-                          commit_message=f"Refresh: +{added} decisions")
+    hf_retry(HfApi().create_commit, repo_id=REPO, repo_type="dataset", operations=ops,
+             commit_message=f"Refresh: +{added} decisions")
 
 
 if __name__ == "__main__":
