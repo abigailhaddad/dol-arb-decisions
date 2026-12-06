@@ -17,7 +17,7 @@ grain = "One row per ARB decision: each decision line on DOL's by-name listing (
 primary_key = "decision_id"
 
 [tables.decisions.columns]
-decision_id = "The decision's link from `/PUBLIC/` on, without the `.../ARB_DECISIONS/` folder prefix, upper-cased (e.g. `DBA/2026-0047-DBAP.PDF`). `UNLINKED-nnn` for a row with no link. When two rows share a link, `@` and the date are added."
+decision_id = "The decision's link from `/PUBLIC/` on, without the `.../ARB_DECISIONS/` folder prefix, upper-cased (e.g. `DBA/2026-0047-DBAP.PDF`). `UNLINKED-` and a 10-character hash of the listing line and parties for a row with no link (stable; before 2026-12 these were numbered by position). When two rows share a link, `@` and the date are added."
 decision_date = "The first date in parentheses on the decision line, e.g. `(ARB June 24, 2015)`. Null when the listing's date is broken or absent (not guessed)."
 issued_by = "The issuer before that date: `ARB`, `Sec'y`, `PWBA`, `OAA` or `Deputy Sec'y`. Null when the date has no issuer."
 decision_title = "The decision line's title as listed, before the date (e.g. `Final Decision and Order`). Not standardized: `&` and `and` forms both appear."

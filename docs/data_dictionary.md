@@ -31,7 +31,7 @@ Non-null and non-blank are shares of the table's rows; non-blank also leaves out
 
 | column | type | description | non-null | non-blank | example |
 |---|---|---|---|---|---|
-| `decision_id` | string | The decision's link from `/PUBLIC/` on, without the `.../ARB_DECISIONS/` folder prefix, upper-cased (e.g. `DBA/2026-0047-DBAP.PDF`). `UNLINKED-nnn` for a row with no link. When two rows share a link, `@` and the date are added. Primary key. | 100.0% | 100.0% | `SCA/14_021.SCAP.PDF` |
+| `decision_id` | string | The decision's link from `/PUBLIC/` on, without the `.../ARB_DECISIONS/` folder prefix, upper-cased (e.g. `DBA/2026-0047-DBAP.PDF`). `UNLINKED-` and a 10-character hash of the listing line and parties for a row with no link (stable; before 2026-12 these were numbered by position). When two rows share a link, `@` and the date are added. Primary key. | 100.0% | 100.0% | `SCA/14_021.SCAP.PDF` |
 | `decision_date` | date32[day] | The first date in parentheses on the decision line, e.g. `(ARB June 24, 2015)`. Null when the listing's date is broken or absent (not guessed). | 99.6% | 99.6% | `2015-06-24` |
 | `issued_by` | string | The issuer before that date: `ARB`, `Sec'y`, `PWBA`, `OAA` or `Deputy Sec'y`. Null when the date has no issuer. | 99.1% | 99.1% | `ARB` |
 | `decision_title` | string | The decision line's title as listed, before the date (e.g. `Final Decision and Order`). Not standardized: `&` and `and` forms both appear. | 100.0% | 100.0% | `Final Decision and Order` |

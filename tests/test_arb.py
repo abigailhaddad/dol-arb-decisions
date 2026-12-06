@@ -99,3 +99,83 @@ def test_refresh_merge_keeps_old_rows_and_adds_new():
     m = refresh.merge(old, new)
     assert sorted(m["decision_id"]) == ["A", "B", "C"]
     assert m.set_index("decision_id").loc["B", "x"] == 20
+
+
+def _unlinked_row(line, parties="A v. B"):
+    return {"doc_urls": [], "listing_line": line, "parties": parties}
+
+
+def test_unlinked_ids_are_stable_when_other_rows_are_added():
+    import build
+    a, b = "Order (ARB Jan. 30, 1997)", "Order Denying Relief (ARB Aug. 19, 2019)"
+    first = {}
+    ids1 = [build.decision_id(_unlinked_row(x), first) for x in (a, b)]
+    second = {}
+    ids2 = [build.decision_id(_unlinked_row(x), second) for x in ("A new order (ARB Dec. 1, 2026)", a, b)]
+    assert ids1 == ids2[1:] and ids1[0] != ids1[1] and ids1[0].startswith("UNLINKED-")
+    assert build.decision_id(_unlinked_row(a), {}) == ids1[0]
+
+
+def test_identical_unlinked_lines_get_a_suffix_not_a_collision():
+    import build
+    seen = {}
+    one, two = (build.decision_id(_unlinked_row("Order"), seen) for _ in range(2))
+    assert two == one + "-2"
+
+
+def test_positional_unlinked_rows_are_replaced_by_hash_ids():
+    old = pd.DataFrame({"decision_id": ["UNLINKED-001", "UNLINKED-002", "A/1.PDF"],
+                        "listing_line": ["Order one", "Order gone", "x"]})
+    new = pd.DataFrame({"decision_id": ["UNLINKED-AAAAAAAAAA", "A/1.PDF"], "listing_line": ["Order one", "x"]})
+    kept, n = refresh.drop_positional_unlinked(old, new)
+    assert n == 1 and sorted(kept["decision_id"]) == ["A/1.PDF", "UNLINKED-002"]
+
+
+def test_retryable_statuses_and_transient_failures():
+    for s in ("HTTP 500", "HTTP 404", "error: ReadTimeout", "pdftotext error"):
+        assert refresh.retryable(s)
+    for s in ("ok", "no text layer", "not fetched: robots.txt disallows", None, float("nan")):
+        assert not refresh.retryable(s)
+    assert refresh.transient_failures(["ok", "HTTP 404", "HTTP 503", "HTTP 403", "error: X", "pdftotext error"]) == 4
+
+
+def test_newest_age():
+    from datetime import date
+    assert refresh.newest_age([None, date(2026, 10, 26), date(2025, 1, 1)], date(2026, 12, 5))[1] == 40
+
+
+def test_attach_text_retries_failed_fetches_with_a_cap(monkeypatch):
+    import text as textmod
+    calls = []
+    monkeypatch.setattr(textmod, "allowed", lambda u: True)
+    monkeypatch.setattr(textmod, "extract", lambda u, s: calls.append(u) or {"text": "x" * 300, "pages": 2, "text_status": "ok"})
+    monkeypatch.setattr(refresh.time, "sleep", lambda s: None)
+    monkeypatch.setattr(refresh, "MAX_RETRY", 1)
+    old = pd.DataFrame({"url": ["u1", "u2", "u3"], "text": [None, "t", None], "text_chars": [0, 1, 0], "pages": [None, 1, None],
+                        "text_status": ["HTTP 503", "ok", "error: ReadTimeout"]})
+    df, got, again = refresh.attach_text(pd.DataFrame({"url": ["u1", "u2", "u3", "u4"]}), old)
+    assert again == {"u1"} and sorted(calls) == ["u1", "u4"]
+    assert df.set_index("url").loc["u3", "text_status"] == "error: ReadTimeout"  # past the cap, still failed
+    assert df.set_index("url").loc["u1", "text_status"] == "ok"
+
+
+def test_refresh_stops_without_hf_token(monkeypatch):
+    import pytest
+    monkeypatch.delenv("HF_TOKEN", raising=False)
+    monkeypatch.setattr(sys, "argv", ["refresh.py"])
+    with pytest.raises(SystemExit) as e:
+        refresh.main()
+    assert "HF_TOKEN is not set" in str(e.value)
+
+
+def test_merge_listing_lets_the_fresh_build_win_and_keeps_column_order():
+    old_full = pd.DataFrame({"decision_id": ["A", "B"], "decision_date": ["2020-01-01", "2020-02-02"],
+                             "text": ["old a", "old b"]})
+    new = pd.DataFrame({"decision_id": ["B", "C"], "text": ["new b", "new c"],
+                        "decision_date": ["2021-02-02", "2021-03-03"]})
+    m = refresh.merge_listing(old_full, new).set_index("decision_id")
+    assert list(m.index) == ["B", "C", "A"] or sorted(m.index) == ["A", "B", "C"]
+    assert m.loc["B", "decision_date"] == "2021-02-02" and m.loc["A", "decision_date"] == "2020-01-01"
+    assert list(refresh.merge_listing(old_full, new).columns) == ["decision_id", "decision_date", "text"]
+    # the old call order (merge(new, old_full)) kept the stale value: this is what the fix replaced
+    assert refresh.merge(new, old_full).set_index("decision_id").loc["B", "decision_date"] == "2020-02-02"
