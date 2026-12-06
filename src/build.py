@@ -7,7 +7,7 @@ with the same links and date is one row; `indexed_names` keeps both. The by-date
 mark which rows they also list (`in_date_listing`, `date_listing_months`) and to count what they have that
 the by-name listing doesn't (see src/check.py).
 """
-import json, os, re, sys
+import hashlib, json, os, re, sys
 from collections import defaultdict
 import pandas as pd
 
@@ -41,17 +41,28 @@ def dedupe(rows):
     return out
 
 
-def decision_id(r, n):
+def unlinked_key(listing_line, parties):
+    """Stable id for a decision with no link: a hash of its listing line and parties (whitespace squeezed),
+    so adding or removing another unlinked row never changes it. (Ids used to be UNLINKED-001, -002, ...
+    by position, which shifted whenever a row was added ahead of them.)"""
+    text = " ".join(f"{listing_line or ''} | {parties or ''}".split())
+    return "UNLINKED-" + hashlib.sha1(text.encode("utf-8")).hexdigest()[:10].upper()
+
+
+def decision_id(r, seen_unlinked):
     if r["doc_urls"]:
         k = arb.doc_key(r["doc_urls"][0])
         return re.sub(r"^/public/(arb/)?decisions/arb_decisions/|^/public/", "", k).upper()
-    return f"UNLINKED-{n:03d}"
+    key = unlinked_key(r["listing_line"], r["parties"])
+    seen_unlinked[key] = seen_unlinked.get(key, 0) + 1
+    # two different decisions with word-for-word the same line and parties: the second gets -2, and so on
+    return key if seen_unlinked[key] == 1 else f"{key}-{seen_unlinked[key]}"
 
 
 def build(raw="raw"):
     rows, skipped = name_rows(raw)
     deduped = dedupe(rows)
-    out, n_unlinked = [], 0
+    out, n_unlinked, seen_unlinked = [], 0, {}
     for r in deduped:
         if not r["doc_urls"]:
             n_unlinked += 1
@@ -59,7 +70,7 @@ def build(raw="raw"):
         prog = arb.program_from_url(r["doc_urls"][0]) if r["doc_urls"] else None
         alj_prog = sorted({a.split("-")[1].upper() for a in (r["alj_numbers"] or "").split("; ") if a})
         out.append({
-            "decision_id": decision_id(r, n_unlinked),
+            "decision_id": decision_id(r, seen_unlinked),
             "decision_date": r["decision_date"],
             "issued_by": r["issued_by"],
             "decision_title": r["decision_title"],

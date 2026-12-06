@@ -6,7 +6,7 @@ The ARB hears appeals of DOL administrative law judge decisions: whistleblower c
 
 DOL publishes two lists of these decisions: one by party name (three pages, A-H, I-P, Q-Z) and one by month (a page per month back to 1996). The table is built from the name list, checked against the month list, and the decisions only the month list has are added. Each row has the date, title, case name, ARB and ALJ numbers, the case-type code, the link to the decision, and, for decisions hosted on www.dol.gov, the decision's text (extracted from the PDF with pdftotext, in a second file). Older decisions are on www.oalj.dol.gov, whose robots.txt disallows all crawling, so they have a link but no text.
 
-A GitHub Action runs every Monday, re-reads both lists, and uploads only if something changed. It needs a repository secret `HF_TOKEN` with write access to the dataset. **That secret is not set yet**: until it is, the run does everything except the upload and says so in its log.
+A GitHub Action runs every Monday, re-reads both lists, and uploads only if something changed. It needs a repository secret `HF_TOKEN` with write access to the dataset. Without it the run fails at once.
 
 ## Run it
 

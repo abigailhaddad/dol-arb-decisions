@@ -4,7 +4,7 @@
 `.github/workflows/refresh.yml`, Mondays 11:20 UTC. Re-reads both ARB lists on dol.gov (about 360 requests, one a second), rebuilds the table, fetches the text of any new decision, merges into the two Hugging Face files by `decision_id`, and uploads only if something changed. No LLM.
 
 ## What you need
-- A repository secret `HF_TOKEN` with write access to `abigailhaddad/dol-arb-decisions`. Not set yet. Without it the run finishes without uploading and prints a notice.
+- A repository secret `HF_TOKEN` with write access to `abigailhaddad/dol-arb-decisions`. Without it a run stops at once and fails.
 - The explorer site is a config in `dataset-explorer` (`configs/dol-arb.json`), deployed to the Cloudflare Pages project `dol-arb-decisions` by that repo's workflow. It reads the parquet from Hugging Face when the page loads.
 
 ## What breaks
