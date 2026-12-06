@@ -65,6 +65,15 @@ def merge(old, new):
     return pd.concat([new, kept], ignore_index=True)
 
 
+def merge_listing(old_full, new):
+    """The fresh build (`new`) wins by decision_id; rows only in the published table are kept. Column order stays
+    the published one. (main() used to call merge(new, old_full), which made the OLD row win, so a changed date,
+    link or listing flag never reached the table.)"""
+    merged = merge(old_full, new)
+    cols = list(old_full.columns) + [c for c in merged.columns if c not in old_full.columns]
+    return merged[cols]
+
+
 def attach_text(df, old):
     """Text columns from the published text table (`old`) by url; fetch the rest."""
     import text as textmod
@@ -107,7 +116,7 @@ def main():
     old_full, replaced_ids = drop_positional_unlinked(old_full, new)
     if replaced_ids:
         print(replaced_ids, "position-numbered UNLINKED rows replaced by hash ids")
-    merged = merge(new, old_full)
+    merged = merge_listing(old_full, new)
     # a retried document takes its new fetch result (the merge above keeps the old row's text)
     fixed = [u for u in again if not retryable(got[u]["text_status"])]
     for u in again:

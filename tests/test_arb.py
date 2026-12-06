@@ -166,3 +166,16 @@ def test_refresh_stops_without_hf_token(monkeypatch):
     with pytest.raises(SystemExit) as e:
         refresh.main()
     assert "HF_TOKEN is not set" in str(e.value)
+
+
+def test_merge_listing_lets_the_fresh_build_win_and_keeps_column_order():
+    old_full = pd.DataFrame({"decision_id": ["A", "B"], "decision_date": ["2020-01-01", "2020-02-02"],
+                             "text": ["old a", "old b"]})
+    new = pd.DataFrame({"decision_id": ["B", "C"], "text": ["new b", "new c"],
+                        "decision_date": ["2021-02-02", "2021-03-03"]})
+    m = refresh.merge_listing(old_full, new).set_index("decision_id")
+    assert list(m.index) == ["B", "C", "A"] or sorted(m.index) == ["A", "B", "C"]
+    assert m.loc["B", "decision_date"] == "2021-02-02" and m.loc["A", "decision_date"] == "2020-01-01"
+    assert list(refresh.merge_listing(old_full, new).columns) == ["decision_id", "decision_date", "text"]
+    # the old call order (merge(new, old_full)) kept the stale value: this is what the fix replaced
+    assert refresh.merge(new, old_full).set_index("decision_id").loc["B", "decision_date"] == "2020-02-02"
